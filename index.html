@@ -103,6 +103,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-
 .sheet .row .big{background:#eee;color:#000}
 .sheet .row .big.amber{background:var(--amber);color:var(--amber-ink)}
 .sheet .row .big.speaking{background:#E5484D;color:#fff}
+.sheet .explain{flex:0 0 auto;background:#0B6B45;color:#fff;font-size:20px;display:none}
 .busy{font-size:22px;padding:18px 0;text-align:center;color:#333}
 .toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 70px);z-index:20;
   background:#222;color:#fff;font-size:17px;line-height:1.5;padding:12px 14px;border-radius:12px;
@@ -148,6 +149,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
         <button class="big amber" id="shSpeak">🔊 再唸一次</button>
         <button class="big" id="shToText">放大看</button>
       </div>
+      <button class="big explain" id="shExplain">看不懂？幫我解釋</button>
     </div>
     <div class="notice" id="noticeCam">
       <b>相機尚未開啟</b>
@@ -674,7 +676,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
     var b64=visibleCrop(); if(!b64){toast('抓不到畫面，請再試一次');return;}
     var id=++ocr.id;
     shTitle.textContent= s>1.05?'正在看放大的這一塊…':'正在看整個畫面…';
-    shZh.innerHTML='<div class="busy">看字中，請稍等幾秒…</div>'; shSrc.style.display='none'; shBtns.style.display='none';
+    shZh.innerHTML='<div class="busy">看字中，請稍等幾秒…</div>'; shSrc.style.display='none'; shBtns.style.display='none'; $('shExplain').style.display='none';
     sheet.classList.add('on'); sheetFont();
     setSpeakingUI(false);
     askAI(b64).then(function(r){
@@ -685,7 +687,7 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
       shTitle.textContent= lang==='zh'?'看到的文字':(LANGS[lang]+' → 中文翻譯');
       fillSpans(shZh,ocr.chunks);
       if(lang!=='zh'&&r.src){ shSrc.textContent='原文：'+r.src; shSrc.style.display='block'; }
-      shBtns.style.display='flex';
+      shBtns.style.display='flex'; $('shExplain').style.display='flex';
       speakOCR();
     },function(e){
       if(id!==ocr.id)return;
@@ -704,6 +706,32 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
   $('shClose').addEventListener('click',function(){ stopSpeak(); hideSheet(); ocr.chunks=[]; });
   $('shToText').addEventListener('click',function(){
     var t=ocr.zh; stopSpeak(); txtInput.value=t; setMode('txt'); showText();
+  });
+  /* ── 交給「看得懂」解釋 ──
+     兩個 App 同網域，用 Cache 暫放整張照片；對方讀到就刪。
+     照片帶不過去時（例如 iOS 分開存放），「看得懂」會請使用者再拍一次。 */
+  var LETTER_URL='../letter/?from=mag', HANDOFF='handoff-letter', HANDOFF_KEY='/letter/__photo';
+  if(window.caches)caches.delete(HANDOFF).catch(function(){});   // 清掉上次沒被取走的照片
+  function wholePhoto(){
+    var el,w,h;
+    if(mode==='img'&&hasPhoto){el=photo;w=photo.naturalWidth;h=photo.naturalHeight;}
+    else if(mode==='cam'&&frozen){el=freeze;w=freeze.width;h=freeze.height;}
+    else return null;
+    var k=Math.min(1,2000/Math.max(w,h)), cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(w*k)); cv.height=Math.max(1,Math.round(h*k));
+    var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height);
+    g.drawImage(el,0,0,cv.width,cv.height);
+    return cv.toDataURL('image/jpeg',0.85);
+  }
+  $('shExplain').addEventListener('click',function(){
+    stopSpeak();
+    var data=wholePhoto(), gone=false;
+    function go(){ if(!gone){gone=true; location.href=LETTER_URL;} }
+    if(!data||!window.caches){go();return;}
+    setTimeout(go,1500);
+    caches.open(HANDOFF).then(function(c){
+      return c.put(HANDOFF_KEY,new Response(JSON.stringify({t:Date.now(),img:data}),{headers:{'Content-Type':'application/json'}}));
+    }).then(go,go);
   });
   $('btnFreeze').addEventListener('click',function(){ if(!frozen){ stopSpeak(); hideSheet(); ocr.chunks=[]; } });
   fileInput.addEventListener('change',function(){ stopSpeak(); hideSheet(); ocr.chunks=[]; });

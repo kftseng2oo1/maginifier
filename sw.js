@@ -1,4 +1,4 @@
-var CACHE = 'magnifier-v2';
+var CACHE = 'magnifier-v3';
 var FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './icon-180.png'];
 
 self.addEventListener('install', function (e) {
@@ -6,8 +6,9 @@ self.addEventListener('install', function (e) {
 });
 
 self.addEventListener('activate', function (e) {
+  // github.io 底下的 App 共用快取空間，只清自己的（magnifier- 開頭）
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.map(function (k) { if (k !== CACHE) return caches.delete(k); }));
+    return Promise.all(keys.map(function (k) { if (k.indexOf('magnifier-') === 0 && k !== CACHE) return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
