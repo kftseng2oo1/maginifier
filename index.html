@@ -16,6 +16,7 @@
 :root{
   --ink:#000;--paper:#fff;--soft:#c9c9c9;--amber:#FFC233;--amber-ink:#3A2A00;--pane:#1c1c1c;
   --tap:56px;
+  --satmin:0px; --sat:max(env(safe-area-inset-top),var(--satmin));
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);
@@ -28,7 +29,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-
 
 /* ── 頂列：模式 ── */
 .top{flex:0 0 auto;display:flex;align-items:center;gap:8px;
-  padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--ink)}
+  padding:calc(var(--sat) + 8px) 12px 8px;background:var(--ink)}
 .brand{font-size:20px;font-weight:700;letter-spacing:.08em;color:var(--amber);padding-right:6px}
 .modes{display:flex;flex:1;background:var(--pane);border-radius:14px;padding:4px}
 .modes button{flex:1;height:44px;border-radius:10px;font-size:18px;color:var(--soft)}
@@ -84,6 +85,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-
 .big.off{opacity:.35}
 .big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .speak{flex:2;font-size:20px}
+#btnFreeze,#btnTorch,#btnFilter,#btnPick{font-size:15px;gap:3px;white-space:nowrap}
+#btnFreeze svg,#btnTorch svg,#btnFilter svg,#btnPick svg{flex:0 0 18px;width:18px;height:18px}
 .big.speaking{background:#E5484D;color:#fff}
 #txtRead span{border-radius:6px;transition:background .2s}
 #txtRead span.say{background:var(--amber);color:#000}
@@ -105,7 +108,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-
 .sheet .row .big.speaking{background:#E5484D;color:#fff}
 .sheet .explain{flex:0 0 auto;background:#0B6B45;color:#fff;font-size:20px;display:none}
 .busy{font-size:22px;padding:18px 0;text-align:center;color:#333}
-.toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 70px);z-index:20;
+.toast{position:fixed;left:16px;right:16px;top:calc(var(--sat) + 70px);z-index:20;
   background:#222;color:#fff;font-size:17px;line-height:1.5;padding:12px 14px;border-radius:12px;
   border:1px solid #444;display:none;text-align:center}
 .toast.on{display:block}
@@ -240,6 +243,23 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
     {c:'f-yellow-inv',label:'黃字'}
   ];
   var fi=parseInt(store.getItem('mag_filter')||'0',10)||0;
+
+  /* ───── 上方安全距離 ─────
+     iPhone 主畫面 App 有時（例如選完照片回來）會把 safe-area-inset-top 報成 0，
+     模式列就會跑到時鐘後面。這裡記住量到過的值，報 0 時拿來墊著。 */
+  function fixTop(){
+    var root=document.documentElement, min=0;
+    if(navigator.standalone===true&&window.innerHeight>window.innerWidth){
+      var d=document.createElement('div'); d.style.cssText='position:fixed;visibility:hidden;height:env(safe-area-inset-top)';
+      document.body.appendChild(d); var h=d.offsetHeight; document.body.removeChild(d);
+      if(h>0)store.setItem('mag_sat',String(h));
+      // 有瀏海或動態島的機型（螢幕高 812 以上）沒量到過就先用 59，其他機型用 20
+      min=h||parseInt(store.getItem('mag_sat')||'0',10)||(Math.max(screen.width,screen.height)>=812?59:20);
+    }
+    root.style.setProperty('--satmin',min+'px');
+  }
+  fixTop();
+  window.addEventListener('resize',fixTop); window.addEventListener('focus',fixTop); window.addEventListener('pageshow',fixTop);
 
   /* ───── 變形 ───── */
   function apply(){
